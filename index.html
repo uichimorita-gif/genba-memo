@@ -1,0 +1,851 @@
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><meta name="theme-color" content="#164e63" /><link
+    rel="manifest"
+    href="manifest.json"
+  /><link rel="apple-touch-icon" href="./icon.png" /><title>現場メモ帳</title
+  ><style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font:
+        16px system-ui,
+        sans-serif;
+      margin: 0;
+      background: #f1f5f9;
+      color: #172b38;
+    }
+    main {
+      max-width: 720px;
+      margin: auto;
+      padding: 14px;
+    }
+    header {
+      background: #164e63;
+      color: white;
+      padding: 18px;
+      font-size: 22px;
+      font-weight: bold;
+    }
+    section {
+      background: white;
+      border-radius: 14px;
+      padding: 14px;
+      margin: 12px 0;
+    }
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 10px;
+      background: white;
+      color: inherit;
+    }
+    button {
+      cursor: pointer;
+    }
+    button.primary {
+      background: #164e63;
+      color: white;
+    }
+    input,
+    select,
+    textarea {
+      width: 100%;
+    }
+    label {
+      display: block;
+      margin: 10px 0 4px;
+      font-size: 14px;
+    }
+    textarea {
+      min-height: 65px;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .row > * {
+      flex: 1;
+    }
+    .cal {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 4px;
+      text-align: center;
+    }
+    .cal button {
+      min-height: 65px;
+      padding: 4px;
+      overflow: hidden;
+      font-size: 14px;
+    }
+    .cal small {
+      display: block;
+      font-size: 10px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .selected {
+      outline: 2px solid #164e63;
+    }
+    .today {
+      font-weight: bold;
+      text-decoration: underline;
+    }
+    h2 {
+      font-size: 18px;
+    }
+    small {
+      color: #475569;
+    }
+    .entry {
+      border-top: 1px solid #ddd;
+      padding: 10px 0;
+      white-space: pre-wrap;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 12px;
+    }
+    td,
+    th {
+      border: 1px solid #aaa;
+      padding: 5px;
+      overflow-wrap: anywhere;
+    }
+    #print {
+      display: none;
+    }
+    @media print {
+      header,
+      main {
+        display: none;
+      }
+      #print {
+        display: block;
+      }
+      body {
+        background: white;
+        color: black;
+      }
+      @page {
+        size: A4;
+        margin: 12mm;
+      }
+      tr {
+        break-inside: avoid;
+      }
+    }
+  </style>
+  <header>現場メモ帳</header>
+  <main>
+    <section>
+      <div class="row">
+        <button id="prev">‹</button
+        ><strong id="month" style="text-align: center; flex: 3"></strong
+        ><button id="next">›</button><button id="today">今日</button>
+      </div>
+      <div class="cal" id="cal"></div>
+      <small>灰色：休み ／ 白：未登録</small>
+    </section>
+    <section>
+      <h2 id="date"></h2>
+      <div id="entries"></div>
+      <div class="row">
+        <button id="add" class="primary">＋ 出勤記録</button
+        ><button id="off">休み登録</button><button id="copy">前日コピー</button
+        ><button id="importSite">現場情報を取り込む</button
+        ><input
+          type="file"
+          id="siteFile"
+          accept=".json,application/json"
+          hidden
+        />
+      </div>
+      <form id="form" hidden>
+        <label>作業区分</label
+        ><select name="type">
+          <option value="">未選択</option>
+          <option>多能工</option>
+          <option>常クリ</option>
+          <option>常養</option>
+          <option>請クリ</option>
+          <option>請養</option></select
+        ><label>過去の現場を呼び出す</label
+        ><select id="history"></select>
+        <div id="fields"></div>
+        <h2>交通費</h2>
+        <div id="fares"></div>
+        <button type="button" id="fareAdd">＋ 交通費明細</button>
+        <p class="row">
+          <button class="primary">保存</button
+          ><button type="button" id="cancel">キャンセル</button>
+        </p>
+      </form>
+    </section>
+    <section>
+      <h2>検索</h2>
+      <input id="query" placeholder="現場・作業員・作業内容など" />
+      <div id="results"></div>
+    </section>
+    <section>
+      <h2>集計</h2>
+      <select id="period">
+        <option value="month">月間</option>
+        <option value="year">年間</option>
+      </select>
+      <div id="stats"></div>
+      <h2>交通費明細PDF</h2>
+      <label for="name">氏名（PDFに記載）</label
+      ><input id="name" placeholder="氏名を入力" autocomplete="name" /><small
+        >氏名はこの端末に保存され、次回も自動入力されます。</small
+      ><br /><button id="pdf" class="primary" style="margin-top: 10px">
+        交通費明細 印刷・PDF保存
+      </button>
+      <p>
+        <small
+          >印刷画面でPDFとして保存できます。メールに添付するときは、保存したPDFを選んでください。</small
+        >
+      </p>
+    </section>
+    <section>
+      <h2>データ管理</h2>
+      <div class="row">
+        <button id="backup">バックアップ</button
+        ><button id="restore">復元</button>
+      </div>
+      <input type="file" id="file" accept=".json" hidden />
+      <p>
+        <small
+          >記録はこの端末・ブラウザにのみ保存されます。定期的にバックアップしてください。</small
+        >
+      </p>
+    </section>
+    <dialog
+      id="shareDialog"
+      style="
+        width: min(92vw, 480px);
+        border: 1px solid #cbd5e1;
+        border-radius: 14px;
+      "
+    >
+      <h2>現場メモを共有</h2>
+      <div id="shareFields"></div>
+      <label>共有内容プレビュー</label
+      ><textarea id="sharePreview" readonly rows="8"></textarea>
+      <p class="row">
+        <button id="shareText" class="primary">共有</button
+        ><button id="copyText">コピー</button
+        ><button id="shareFile">共有ファイル</button
+        ><button id="shareClose">閉じる</button>
+      </p>
+      <small>送信前に個人情報や現場の機密情報を確認してください。</small>
+    </dialog>
+  </main>
+  <div id="print"></div>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      key = "genba-memo-v1",
+      types = ["多能工", "常クリ", "常養", "請クリ", "請養"],
+      colors = ["#dbeafe", "#dcfce7", "#ffedd5", "#ede9fe", "#fce7f3"],
+      fields = {
+        company: "会社名",
+        site: "現場名",
+        address: "現場住所",
+        station: "最寄り駅",
+        people: "一緒に作業した人",
+        work: "作業内容",
+        memo: "自由メモ",
+      };
+    let db = {},
+      stored;
+    function validRecords(records) {
+      if (!records || typeof records !== "object" || Array.isArray(records))
+        return false;
+      return Object.entries(records).every(([day, entries]) => {
+        if (
+          !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+          dateKey(new Date(day + "T12:00:00")) !== day ||
+          !Array.isArray(entries) ||
+          !entries.length
+        )
+          return false;
+        return entries.every((r) => {
+          if (!r || typeof r !== "object" || Array.isArray(r)) return false;
+          if (
+            ![...Object.keys(fields), "type"].every(
+              (k) => r[k] === undefined || typeof r[k] === "string",
+            )
+          )
+            return false;
+          if (r.off === true)
+            return entries.length === 1 && r.fares === undefined;
+          return (
+            !r.off &&
+            Array.isArray(r.fares) &&
+            r.fares.every(
+              (f) =>
+                f &&
+                Number.isSafeInteger(f.amount) &&
+                f.amount >= 0 &&
+                ["route", "note"].every((k) => typeof f[k] === "string"),
+            )
+          );
+        });
+      });
+    }
+    function readRecords() {
+      try {
+        const raw = localStorage.getItem(key);
+        const records = JSON.parse(raw ?? "{}");
+        if (!validRecords(records)) throw Error();
+        db = records;
+        stored = raw;
+      } catch {
+        stored = undefined;
+        alert(
+          "記録を読み込めません。端末の保存設定を確認するか、バックアップから復元してください。",
+        );
+      }
+    }
+    const dateKey = (d) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const todayKey = () => dateKey(new Date());
+    readRecords();
+    let selected = todayKey(),
+      y = +selected.slice(0, 4),
+      m = +selected.slice(5, 7),
+      edit = -1;
+    const esc = (s) =>
+      String(s ?? "").replace(
+        /[&<>"']/g,
+        (c) =>
+          ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;",
+          })[c],
+      );
+    function save(next, restore = false) {
+      try {
+        const current = localStorage.getItem(key);
+        if (stored !== current && !(restore && stored === undefined)) {
+          readRecords();
+          $("form").hidden = true;
+          render();
+          alert(
+            "保存状態が変わりました。現在の記録を確認してから操作してください。",
+          );
+          return false;
+        }
+        const encoded = JSON.stringify(next);
+        localStorage.setItem(key, encoded);
+        stored = encoded;
+        db = next;
+        return true;
+      } catch (e) {
+        alert("保存できません。容量やブラウザ設定を確認してください");
+        return false;
+      }
+    }
+    function put(v) {
+      let n = { ...db };
+      if (v.length) n[selected] = v;
+      else delete n[selected];
+      if (save(n)) {
+        $("form").hidden = true;
+        render();
+      }
+    }
+    function render() {
+      $("month").textContent = `${y}年${m}月`;
+      let h = ["日", "月", "火", "水", "木", "金", "土"]
+        .map((x) => `<small>${x}</small>`)
+        .join("");
+      for (let i = 0; i < new Date(y, m - 1, 1).getDay(); i++)
+        h += "<span></span>";
+      for (let d = 1; d <= new Date(y, m, 0).getDate(); d++) {
+        let k = dateKey(new Date(y, m - 1, d)),
+          a = db[k] || [],
+          r = a[0],
+          bg = r?.off ? "#d1d5db" : colors[types.indexOf(r?.type)] || "white";
+        h += `<button data-day="${k}" class="${k === selected ? "selected" : ""} ${k === todayKey() ? "today" : ""}" style="background:${bg}">${d}<small>${esc(r?.off ? "休み" : r?.type || "")}</small><small>${esc(r?.site || "")}${a.length > 1 ? " +" : ""}</small></button>`;
+      }
+      $("cal").innerHTML = h;
+      $("date").textContent = selected;
+      $("entries").innerHTML =
+        (db[selected] || [])
+          .map(
+            (r, i) =>
+              `<div class="entry"><strong>${esc(r.off ? "休み" : (r.type || "出勤") + " " + (r.site || ""))}</strong>\n${Object.entries(
+                fields,
+              )
+                .filter(([k]) => k !== "site" && r[k])
+                .map(([k, v]) => esc(v + "：" + r[k]))
+                .join(
+                  "\n",
+                )}${(r.fares || []).map((f) => "\n" + esc(f.route) + " " + Number(f.amount).toLocaleString() + "円 " + esc(f.note)).join("")}<div class="row"><button data-edit="${i}">編集</button><button data-del="${i}">削除</button>${r.off ? "" : `<button data-share="${i}">共有</button>`}</div>${r.address ? `<a target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.address)}">地図を開く</a>` : ""}</div>`,
+          )
+          .join("") || "<p>未登録</p>";
+      stats();
+      search();
+    }
+    $("fields").innerHTML = Object.entries(fields)
+      .map(
+        ([k, v]) =>
+          `<label>${v}</label>${["work", "memo"].includes(k) ? `<textarea name="${k}"></textarea>` : `<input name="${k}" list="list-${k}"><datalist id="list-${k}"></datalist>`}`,
+      )
+      .join("");
+    function fare(f = {}) {
+      let el = document.createElement("div");
+      el.className = "entry fare";
+      el.innerHTML = `<label>交通経路</label><input class="route" value="${esc(f.route)}"><label>金額（円）</label><input class="amount" type="number" min="0" step="1" value="${esc(f.amount)}"><label>交通費備考</label><input class="note" value="${esc(f.note)}"><button type="button" class="remove">明細削除</button>`;
+      el.querySelector("button").onclick = () => el.remove();
+      $("fares").append(el);
+    }
+    function openForm(i = -1, r = {}) {
+      edit = i;
+      $("form").hidden = false;
+      let all = Object.values(db)
+        .flat()
+        .filter((x) => !x.off);
+      for (let k in fields) {
+        $("form").elements[k].value = r[k] || "";
+        let list = $("list-" + k);
+        if (list)
+          list.innerHTML = [...new Set(all.map((x) => x[k]).filter(Boolean))]
+            .map((v) => `<option value="${esc(v)}">`)
+            .join("");
+      }
+      $("form").elements.type.value = r.type || "";
+      $("fares").innerHTML = "";
+      (r.fares?.length ? r.fares : [{}]).forEach(fare);
+      let unique = new Map();
+      all.forEach((x) => {
+        if (x.site) unique.set(x.company + "|" + x.site, x);
+      });
+      window.hist = [...unique.values()];
+      $("history").innerHTML =
+        '<option value="">選択</option>' +
+        hist
+          .map(
+            (x, i) =>
+              `<option value="${i}">${esc(x.company + " " + x.site)}</option>`,
+          )
+          .join("");
+      $("form").scrollIntoView({ block: "nearest" });
+    }
+    $("history").onchange = () => {
+      if ($("history").value === "") return;
+      let r = hist[+$("history").value];
+      for (let k of ["company", "site", "address", "station", "type"])
+        $("form").elements[k].value = r[k] || "";
+      $("fares").innerHTML = "";
+      (r.fares?.length ? r.fares : [{}]).forEach(fare);
+    };
+    $("form").onsubmit = (e) => {
+      e.preventDefault();
+      let r = Object.fromEntries(new FormData(e.target));
+      r.fares = [...document.querySelectorAll(".fare")]
+        .map((el) => ({
+          route: el.querySelector(".route").value,
+          amount: el.querySelector(".amount").value,
+          note: el.querySelector(".note").value,
+        }))
+        .filter((f) => f.route || f.amount !== "" || f.note);
+      if (r.fares.some((f) => f.amount === ""))
+        return alert("交通費の金額を入力してください（0円可）");
+      r.fares.forEach((f) => (f.amount = Number(f.amount)));
+      if (r.fares.some((f) => !Number.isSafeInteger(f.amount) || f.amount < 0))
+        return alert("金額を0以上の整数で入力してください");
+      let a = [...(db[selected] || [])];
+      if (a.some((x) => x.off)) {
+        if (!confirm("休みを出勤に変更しますか？")) return;
+        a = [];
+      }
+      if (edit >= 0) a[edit] = r;
+      else a.push(r);
+      put(a);
+    };
+    $("add").onclick = () => openForm();
+    $("cancel").onclick = () => ($("form").hidden = true);
+    $("fareAdd").onclick = () => fare();
+    $("off").onclick = () => {
+      if (
+        (db[selected] || []).some((r) => !r.off) &&
+        !confirm("出勤記録を休みに置き換えますか？")
+      )
+        return;
+      let memo = prompt(
+        "休みのメモ（任意）",
+        (db[selected] || [])[0]?.off ? db[selected][0].memo || "" : "",
+      );
+      if (memo !== null) put([{ off: true, memo }]);
+    };
+    $("copy").onclick = () => {
+      let d = new Date(selected + "T12:00:00");
+      d.setDate(d.getDate() - 1);
+      let a = db[dateKey(d)];
+      if (!a?.length) return alert("前日の記録がありません");
+      if (
+        db[selected]?.length &&
+        !confirm("現在の記録を前日の記録で置き換えますか？")
+      )
+        return;
+      put(JSON.parse(JSON.stringify(a)));
+    };
+    function choose(k) {
+      if (!$("form").hidden && !confirm("編集中の内容を破棄しますか？")) return;
+      selected = k;
+      y = +k.slice(0, 4);
+      m = +k.slice(5, 7);
+      $("form").hidden = true;
+      render();
+    }
+    $("cal").onclick = (e) => {
+      let b = e.target.closest("[data-day]");
+      if (b) choose(b.dataset.day);
+    };
+    $("entries").onclick = (e) => {
+      let a = [...(db[selected] || [])];
+      if (e.target.dataset.edit !== undefined) {
+        let i = +e.target.dataset.edit;
+        if (a[i].off) $("off").click();
+        else openForm(i, a[i]);
+      }
+      if (
+        e.target.dataset.del !== undefined &&
+        confirm("この記録を削除しますか？")
+      ) {
+        a.splice(+e.target.dataset.del, 1);
+        put(a);
+      }
+    };
+    function shift(n) {
+      choose(dateKey(new Date(y, m - 1 + n, 1)));
+    }
+    $("prev").onclick = () => shift(-1);
+    $("next").onclick = () => shift(1);
+    $("today").onclick = () => choose(todayKey());
+    function search() {
+      let q = $("query").value.trim().toLowerCase();
+      $("results").innerHTML = q
+        ? Object.entries(db)
+            .sort()
+            .reverse()
+            .flatMap(([k, a]) =>
+              a
+                .filter((r) => JSON.stringify(r).toLowerCase().includes(q))
+                .map(
+                  (r) =>
+                    `<p><button data-find="${k}">${k}</button> ${esc(r.off ? "休み" : r.site || "出勤")} ${esc(r.people || "")} ${esc(r.work || "")}</p>`,
+                ),
+            )
+            .join("") || "該当なし"
+        : "";
+    }
+    $("query").oninput = search;
+    $("results").onclick = (e) => {
+      if (e.target.dataset.find) choose(e.target.dataset.find);
+    };
+    function stats() {
+      let p =
+          $("period").value === "year"
+            ? String(y)
+            : `${y}-${String(m).padStart(2, "0")}`,
+        a = Object.entries(db)
+          .filter(([k]) => k.startsWith(p))
+          .map((x) => x[1]),
+        w = a.filter((a) => a.some((r) => !r.off)),
+        total = w
+          .flat()
+          .flatMap((r) => r.fares || [])
+          .reduce((s, f) => s + Number(f.amount), 0);
+      $("stats").innerHTML =
+        `<p>出勤 ${w.length}日 ／ 休み ${a.length - w.length}日</p><p>交通費合計 <strong>${total.toLocaleString()}円</strong></p>` +
+        types
+          .map(
+            (t) =>
+              `<p>${t}：${w.filter((a) => a.some((r) => r.type === t)).length}日</p>`,
+          )
+          .join("") +
+        "<small>同日の複数区分は各区分に1日ずつ計上。</small>";
+    }
+    $("period").onchange = stats;
+    try {
+      $("name").value = localStorage.getItem("genba-memo-name") || "";
+    } catch (e) {}
+    $("name").addEventListener("input", () => {
+      try {
+        localStorage.setItem("genba-memo-name", $("name").value);
+      } catch (e) {
+        alert("氏名を端末に保存できません");
+      }
+    });
+    $("pdf").onclick = () => {
+      if (!$("name").value.trim()) {
+        alert("交通費明細に記載する氏名を入力してください。");
+        $("name").focus();
+        return;
+      }
+      let rows = "",
+        total = 0,
+        missing = 0;
+      for (let d = 1; d <= new Date(y, m, 0).getDate(); d++) {
+        let k = dateKey(new Date(y, m - 1, d)),
+          a = db[k] || [];
+        if (!a.length) {
+          if (k <= todayKey()) missing++;
+          rows += `<tr><td>${d}</td><td>${k <= todayKey() ? "休み" : ""}</td><td></td><td></td><td></td></tr>`;
+          continue;
+        }
+        for (let r of a) {
+          let fs = r.fares?.length ? r.fares : [{}];
+          for (let f of fs) {
+            total += Number(f.amount || 0);
+            rows += `<tr><td>${d}</td><td>${esc(r.off ? "休み" : r.site)}</td><td>${esc(f.route)}</td><td>${f.amount ?? ""}</td><td>${esc(f.note)}</td></tr>`;
+          }
+        }
+      }
+      if (
+        missing &&
+        !confirm(
+          `当日までに未登録の日が${missing}日あります。入力忘れはありませんか？ OKで未登録日を「休み」として出力、キャンセルで入力に戻ります。`,
+        )
+      )
+        return;
+      $("print").innerHTML =
+        `<h1>交通費明細</h1><p>${y}年${m}月　氏名：${esc($("name").value.trim())}</p><table><thead><tr><th>日</th><th>現場名</th><th>交通経路</th><th>金額（円）</th><th>備考</th></tr></thead><tbody>${rows}<tr><th colspan="3">合計</th><th>${total.toLocaleString()}</th><td></td></tr></tbody></table>`;
+      window.print();
+    };
+    $("backup").onclick = () => {
+      let u = URL.createObjectURL(
+          new Blob(
+            [
+              JSON.stringify(
+                { version: 1, name: $("name").value, records: db },
+                null,
+                2,
+              ),
+            ],
+            { type: "application/json" },
+          ),
+        ),
+        a = document.createElement("a");
+      a.href = u;
+      a.download = "genba-memo-" + todayKey() + ".json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(u), 1000);
+    };
+    $("restore").onclick = () => $("file").click();
+    $("file").onchange = async () => {
+      try {
+        let x = JSON.parse(await $("file").files[0].text());
+        if (
+          x.version !== 1 ||
+          !validRecords(x.records) ||
+          (x.name !== undefined && typeof x.name !== "string")
+        )
+          throw Error();
+        if (
+          confirm(
+            "現在の全記録と、バックアップに含まれる氏名を復元しますか？ 現在の記録は置き換わります。",
+          )
+        )
+          if (save(x.records, true)) {
+            if (typeof x.name === "string") {
+              $("name").value = x.name;
+              $("name").dispatchEvent(new Event("input"));
+            }
+            $("form").hidden = true;
+            render();
+          }
+      } catch (e) {
+        alert("バックアップを読み込めません");
+      } finally {
+        $("file").value = "";
+      }
+    };
+    const shareLabels = { type: "作業区分", ...fields, fares: "交通費" };
+    let shareRecord = null;
+    function shareData() {
+      let data = {};
+      for (const el of $("shareFields").querySelectorAll("input:checked")) {
+        let k = el.value;
+        data[k] = shareRecord[k] ?? (k === "fares" ? [] : "");
+      }
+      return data;
+    }
+    function sharePreview() {
+      let d = shareData();
+      $("sharePreview").value =
+        "現場メモ\n" +
+        Object.entries(d)
+          .map(
+            ([k, v]) =>
+              shareLabels[k] +
+              "：" +
+              (k === "fares"
+                ? v
+                    .map(
+                      (f) => `${f.route || ""} ${f.amount}円 ${f.note || ""}`,
+                    )
+                    .join(" / ")
+                : v),
+          )
+          .join("\n");
+    }
+    $("entries").addEventListener("click", (e) => {
+      let b = e.target.closest("[data-share]");
+      if (!b) return;
+      shareRecord = db[selected][+b.dataset.share];
+      $("shareFields").innerHTML = Object.entries(shareLabels)
+        .map(
+          ([k, v]) =>
+            `<label><input style="width:auto" type="checkbox" value="${k}" ${["people", "fares", "memo"].includes(k) ? "" : "checked"}> ${v}</label>`,
+        )
+        .join("");
+      sharePreview();
+      $("shareDialog").showModal();
+    });
+    $("shareFields").onchange = sharePreview;
+    $("shareClose").onclick = () => $("shareDialog").close();
+    $("copyText").onclick = async () => {
+      if (!Object.keys(shareData()).length)
+        return alert("共有項目を選択してください");
+      try {
+        await navigator.clipboard.writeText($("sharePreview").value);
+        alert("コピーしました");
+      } catch {
+        $("sharePreview").focus();
+        $("sharePreview").select();
+        alert("選択された文章をコピーしてください");
+      }
+    };
+    $("shareText").onclick = async () => {
+      if (!Object.keys(shareData()).length)
+        return alert("共有項目を選択してください");
+      let text = $("sharePreview").value;
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: "現場メモ", text });
+          return;
+        }
+        if (navigator.clipboard) {
+          await navigator.clipboard.writeText(text);
+          alert("コピーしました");
+          return;
+        }
+      } catch (e) {
+        if (e.name === "AbortError") return;
+      }
+      $("sharePreview").focus();
+      $("sharePreview").select();
+      alert("選択された文章をコピーしてください");
+    };
+    $("shareFile").onclick = async () => {
+      let data = shareData();
+      if (!Object.keys(data).length) return alert("共有項目を選択してください");
+      let file = new File(
+        [JSON.stringify({ format: "genba-site", version: 1, data }, null, 2)],
+        "genba-site.json",
+        { type: "application/json" },
+      );
+      try {
+        if (navigator.canShare?.({ files: [file] })) {
+          await navigator.share({ files: [file], title: "現場メモ" });
+          return;
+        }
+      } catch (e) {
+        if (e.name === "AbortError") return;
+      }
+      let u = URL.createObjectURL(file),
+        a = document.createElement("a");
+      a.href = u;
+      a.download = file.name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(u), 1000);
+    };
+    $("importSite").onclick = () => {
+      if (!$("form").hidden && !confirm("編集中の内容を破棄しますか？")) return;
+      $("siteFile").click();
+    };
+    $("siteFile").onchange = async () => {
+      try {
+        let f = $("siteFile").files[0];
+        if (!f) return;
+        if (f.size > 1000000) throw Error();
+        let x = JSON.parse(await f.text());
+        if (
+          x.format !== "genba-site" ||
+          x.version !== 1 ||
+          !x.data ||
+          typeof x.data !== "object" ||
+          Array.isArray(x.data)
+        )
+          throw Error();
+        let r = {};
+        for (let k of Object.keys(shareLabels)) {
+          if (!Object.hasOwn(x.data, k)) continue;
+          let v = x.data[k];
+          if (k === "fares") {
+            if (
+              !Array.isArray(v) ||
+              !v.every(
+                (f) =>
+                  f &&
+                  typeof f.route === "string" &&
+                  typeof f.note === "string" &&
+                  Number.isSafeInteger(f.amount) &&
+                  f.amount >= 0,
+              )
+            )
+              throw Error();
+            r.fares = v.map((f) => ({
+              route: f.route,
+              note: f.note,
+              amount: f.amount,
+            }));
+          } else {
+            if (
+              typeof v !== "string" ||
+              (k === "type" && v && !types.includes(v))
+            )
+              throw Error();
+            r[k] = v;
+          }
+        }
+        if (!Object.keys(r).length) throw Error();
+        openForm(-1, r);
+        alert(
+          "選択中の日付 " +
+            selected +
+            " の新規入力欄に取り込みました。内容を確認して保存してください。",
+        );
+      } catch (e) {
+        alert("現場共有ファイルを読み込めません");
+      } finally {
+        $("siteFile").value = "";
+      }
+    };
+    render();
+    if ("serviceWorker" in navigator && location.protocol !== "file:")
+      navigator.serviceWorker
+        .register("./sw.js", { updateViaCache: "none" })
+        .catch(console.warn);
+  </script>
+</html>
