@@ -144,6 +144,10 @@
         size: A4;
         margin: 12mm;
       }
+      td,
+      th {
+        padding: 3px 5px;
+      }
       tr {
         break-inside: avoid;
       }
@@ -562,6 +566,9 @@
     $("results").onclick = (e) => {
       if (e.target.dataset.find) choose(e.target.dataset.find);
     };
+    function isWorkday(entries) {
+      return entries.some((record) => !record.off);
+    }
     function stats() {
       let p =
           $("period").value === "year"
@@ -570,7 +577,7 @@
         a = Object.entries(db)
           .filter(([k]) => k.startsWith(p))
           .map((x) => x[1]),
-        w = a.filter((a) => a.some((r) => !r.off)),
+        w = a.filter(isWorkday),
         total = w
           .flat()
           .flatMap((r) => r.fares || [])
@@ -604,6 +611,7 @@
       }
       let rows = "",
         total = 0,
+        workdays = 0,
         missing = 0;
       for (let d = 1; d <= new Date(y, m, 0).getDate(); d++) {
         let k = dateKey(new Date(y, m - 1, d)),
@@ -613,6 +621,7 @@
           rows += `<tr><td>${d}</td><td>${k <= todayKey() ? "休み" : ""}</td><td></td><td></td><td></td></tr>`;
           continue;
         }
+        if (isWorkday(a)) workdays++;
         for (let r of a) {
           let fs = r.fares?.length ? r.fares : [{}];
           for (let f of fs) {
@@ -629,7 +638,7 @@
       )
         return;
       $("print").innerHTML =
-        `<h1>交通費明細</h1><p>${y}年${m}月　氏名：${esc($("name").value.trim())}</p><table><thead><tr><th>日</th><th>現場名</th><th>交通経路</th><th>金額（円）</th><th>備考</th></tr></thead><tbody>${rows}<tr><th colspan="3">合計</th><th>${total.toLocaleString()}</th><td></td></tr></tbody></table>`;
+        `<h1>交通費明細</h1><p>${y}年${m}月　氏名：${esc($("name").value.trim())}<br>月間出勤日数：${workdays}日</p><table><thead><tr><th>日</th><th>現場名</th><th>交通経路</th><th>金額（円）</th><th>備考</th></tr></thead><tbody>${rows}<tr><th colspan="3">合計</th><th>${total.toLocaleString()}</th><td></td></tr></tbody></table>`;
       window.print();
     };
     $("backup").onclick = () => {

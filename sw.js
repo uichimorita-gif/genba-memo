@@ -1,6 +1,6 @@
 // The location prefix isolates this app from other Pages projects on the same host.
 const prefix = "genba-memo:" + self.registration.scope + ":";
-const cacheName = prefix + "4";
+const cacheName = prefix + "5";
 const shell = new URL("index.html", self.registration.scope).href;
 const assets = ["index.html", "manifest.json", "icon.png", "icon512.png"].map(
   (path) => new URL(path, self.registration.scope).href,
