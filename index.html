@@ -603,6 +603,11 @@
         alert("氏名を端末に保存できません");
       }
     });
+    const appTitle = document.title;
+    function restorePrintTitle() {
+      document.title = appTitle;
+    }
+    window.addEventListener("afterprint", restorePrintTitle);
     $("pdf").onclick = () => {
       if (!$("name").value.trim()) {
         alert("交通費明細に記載する氏名を入力してください。");
@@ -639,7 +644,17 @@
         return;
       $("print").innerHTML =
         `<h1>交通費明細</h1><p>${y}年${m}月　氏名：${esc($("name").value.trim())}<br>月間出勤日数：${workdays}日</p><table><thead><tr><th>日</th><th>現場名</th><th>交通経路</th><th>金額（円）</th><th>備考</th></tr></thead><tbody>${rows}<tr><th colspan="3">合計</th><th>${total.toLocaleString()}</th><td></td></tr></tbody></table>`;
-      window.print();
+      const filenameName = $("name").value
+        .replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, "")
+        .trim()
+        .replace(/[. ]+$/, "") || "未入力";
+      document.title = `${y}-${String(m).padStart(2, "0")}_交通費明細_${filenameName}`;
+      try {
+        window.print();
+      } catch (error) {
+        restorePrintTitle();
+        throw error;
+      }
     };
     $("backup").onclick = () => {
       let u = URL.createObjectURL(
