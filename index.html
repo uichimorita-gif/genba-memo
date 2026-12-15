@@ -148,6 +148,9 @@
       th {
         padding: 3px 5px;
       }
+      #print tbody td:first-child {
+        white-space: nowrap;
+      }
       tr {
         break-inside: avoid;
       }
@@ -619,11 +622,13 @@
         workdays = 0,
         missing = 0;
       for (let d = 1; d <= new Date(y, m, 0).getDate(); d++) {
-        let k = dateKey(new Date(y, m - 1, d)),
+        const date = new Date(y, m - 1, d),
+          dayLabel = `${d}（${"日月火水木金土"[date.getDay()]}）`,
+          k = dateKey(date),
           a = db[k] || [];
         if (!a.length) {
           if (k <= todayKey()) missing++;
-          rows += `<tr><td>${d}</td><td></td><td>${k <= todayKey() ? "休み" : ""}</td><td></td><td></td><td></td></tr>`;
+          rows += `<tr><td>${dayLabel}</td><td></td><td>${k <= todayKey() ? "休み" : ""}</td><td></td><td></td><td></td></tr>`;
           continue;
         }
         if (isWorkday(a)) workdays++;
@@ -631,7 +636,7 @@
           let fs = r.fares?.length ? r.fares : [{}];
           for (let f of fs) {
             total += Number(f.amount || 0);
-            rows += `<tr><td>${d}</td><td>${esc(r.off ? "" : r.company)}</td><td>${esc(r.off ? "休み" : r.site)}</td><td>${esc(f.route)}</td><td>${f.amount ?? ""}</td><td>${esc(f.note)}</td></tr>`;
+            rows += `<tr><td>${dayLabel}</td><td>${esc(r.off ? "" : r.company)}</td><td>${esc(r.off ? "休み" : r.site)}</td><td>${esc(f.route)}</td><td>${f.amount ?? ""}</td><td>${esc(f.note)}</td></tr>`;
           }
         }
       }
@@ -643,7 +648,7 @@
       )
         return;
       $("print").innerHTML =
-        `<h1>交通費明細</h1><p>${y}年${m}月　氏名：${esc($("name").value.trim())}<br>月間出勤日数：${workdays}日</p><table><thead><tr><th>日</th><th>会社名</th><th>現場名</th><th>交通経路</th><th>金額（円）</th><th>備考</th></tr></thead><tbody>${rows}<tr><th colspan="4">合計</th><th>${total.toLocaleString()}</th><td></td></tr></tbody></table>`;
+        `<h1>交通費明細</h1><p>${y}年${m}月　氏名：${esc($("name").value.trim())}<br>月間出勤日数：${workdays}日</p><table><thead><tr><th>日付</th><th>会社名</th><th>現場名</th><th>交通経路</th><th>金額（円）</th><th>備考</th></tr></thead><tbody>${rows}<tr><th colspan="4">合計</th><th>${total.toLocaleString()}</th><td></td></tr></tbody></table>`;
       const filenameName = $("name").value
         .replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, "")
         .trim()
